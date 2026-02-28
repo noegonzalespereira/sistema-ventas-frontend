@@ -1,27 +1,34 @@
 import api from './api';
 
 export const pedidoService = {
-  // Listar pedidos con filtros
-  async getAll(filters = {}) {
-    const params = {};
-    if (filters.caja) params.caja = filters.caja;
-    if (filters.tipo_pedido) params.tipo_pedido = filters.tipo_pedido;
-    if (filters.num_mesa) params.num_mesa = filters.num_mesa;
-    if (filters.metodo_pago) params.metodo_pago = filters.metodo_pago;
-    if (filters.estado_pago) params.estado_pago = filters.estado_pago;
-    if (filters.estado_pedido) params.estado_pedido = filters.estado_pedido;
-    if (filters.desde) params.desde = filters.desde;
-    if (filters.hasta) params.hasta = filters.hasta;
+  // async getAll(filters = {}) {
+  //   const params = {};
+  //   if (filters.caja) params.caja = filters.caja;
+  //   if (filters.tipo_pedido) params.tipo_pedido = filters.tipo_pedido;
+  //   if (filters.num_mesa) params.num_mesa = filters.num_mesa;
+  //   if (filters.metodo_pago) params.metodo_pago = filters.metodo_pago;
+  //   if (filters.estado_pago) params.estado_pago = filters.estado_pago;
+  //   if (filters.estado_pedido) params.estado_pedido = filters.estado_pedido;
+  //   if (filters.desde) params.desde = filters.desde;
+  //   if (filters.hasta) params.hasta = filters.hasta;
     
-    const { data } = await api.get('/pedidos', { params });
-    return data.data || [];
-  },
+  //   const { data } = await api.get('/pedidos', { params });
+  //   return data.data || [];
+  // },
+  async getAll(filters = {}) {
+    // 1. Limpieza de parámetros: eliminamos valores nulos o vacíos 
+    // para no ensuciar la URL (ej: ?num_mesa=null)
+    const cleanParams = Object.fromEntries(
+      Object.entries(filters).filter(([_, v]) => v != null && v !== "")
+    );
 
-  // Obtener un pedido por ID
-  async getOne(id) {
-    const { data } = await api.get(`/pedidos/${id}`);
-    return data;
+    const { data } = await api.get('/pedidos', { params: cleanParams });
+    
+    // RECOMENDACIÓN: Retorna el objeto completo { total, data, page... }
+    // Así el frontend sabe cuántos pedidos hay en total ese día.
+    return data; 
   },
+  
 
   // Crear nuevo pedido
   async create(pedidoData) {

@@ -1,7 +1,6 @@
 import api from "./api";
 
 export const stockService = {
-  // Obtener disponibilidad de platos (por fecha) y bebidas (global)
   async getDisponible(fecha) {
     const params = {};
     if (fecha) params.fecha = fecha;

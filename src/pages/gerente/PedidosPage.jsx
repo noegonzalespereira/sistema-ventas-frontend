@@ -57,7 +57,13 @@ export default function PedidosPage() {
   const [appendContext, setAppendContext] = useState(null);
   const [modalEditar, setModalEditar] = useState({ open: false, loading: false, pedido: null });
   const [modalVer, setModalVer] = useState({ open: false, loading: false, pedido: null });
-
+  const [filtros, setFiltros] = useState({
+    desde: "",
+    hasta: ""
+  }); 
+  useEffect(() => { 
+  loadData(); 
+}, [filtros.desde, filtros.hasta]); // Se recarga solo cuando cambias la fecha
     const getStockRestante = (id_producto) => {
     const s =
       stockDisponible.platos.find((x) => x.id_producto === id_producto) ||
@@ -101,13 +107,20 @@ export default function PedidosPage() {
       const prodData = await productoService.getAll({ activo: 1 });
       setProductos(prodData.data ?? prodData ?? []);
 
-      const data = await pedidoService.getAll();
-      // setPedidos(data.data || []);
-      setPedidos(asArray(data));
-
-      await cargarStockDelDia();
+      const response = await pedidoService.getAll(filtros);
+      setPedidos(response.data || []);
+      // setPedidos(asArray(data));
+      const fechaStock = filtros.desde || hoyBolivia();
+      const sData = await stockService.getDisponible(fechaStock);
+      setStockDisponible({
+        platos: sData.platos || [],
+        bebidas: sData.bebidas || [],
+      });
     } catch (err) {
-      console.error(err);
+   
+      console.error("Error cargando pedidos:", err);
+      Swal.fire("Error", "No se pudieron cargar los pedidos.", "error");
+
     } finally {
       setLoading(false);
     }
@@ -547,7 +560,7 @@ export default function PedidosPage() {
           as="textarea"
           rows={1}
           placeholder="Notas (opcional)"
-          className="mt-1 input-notes"
+          className="mt-1 input-notes border-warning"
           value={item.notas || ""}
           onChange={(e) =>
             setModalEditar((prev) => ({
@@ -794,41 +807,54 @@ export default function PedidosPage() {
               <Card.Body>
                 
                 <Form.Group className="mb-3">
-                  <Form.Label>Tipo de Pedido</Form.Label>
-                  <Form.Select
-                    value={pedidoActual.tipo_pedido}
-                    onChange={(e) =>
-                      setPedidoActual((prev) => ({
-                        ...prev,
-                        tipo_pedido: e.target.value,
-                        num_mesa: e.target.value === "LLEVAR" ? "" : prev.num_mesa,
-                        items: prev.items.map((it) => ({
-                          ...it,
-                          destino: e.target.value === "LLEVAR" ? "LLEVAR" : "MESA",
-                        })),
-                      }))
-                    }
-                    disabled={!!appendContext}
-                  >
-                    <option value="MESA">Mesa</option>
-                    <option value="LLEVAR">Para Llevar</option>
-                    <option value="MIXTO">Mixto</option>
-                  </Form.Select>
+                  {/* <Form.Label>Tipo de Pedido</Form.Label> */}
+                  <Form.Label className="d-block">Tipo de Pedido</Form.Label>
+                  <div className="d-flex gap-3">
+                    {["MESA", "LLEVAR", "MIXTO"].map((tipo) => (
+                      <Form.Check
+                        key={tipo}
+                        type="radio"
+                        label={tipo.charAt(0) + tipo.slice(1).toLowerCase()} // Mesa, Llevar, Mixto
+                        name="tipoPedidoGroup"
+                        id={`tipo-${tipo}`}
+                        checked={pedidoActual.tipo_pedido === tipo}
+                        disabled={!!appendContext}
+                        onChange={() =>
+                          setPedidoActual((prev) => ({
+                            ...prev,
+                            tipo_pedido: tipo,
+                            num_mesa: tipo === "LLEVAR" ? "" : prev.num_mesa,
+                            items: prev.items.map((it) => ({
+                              ...it,
+                              destino: tipo === "LLEVAR" ? "LLEVAR" : "MESA",
+                            })),
+                          }))
+                        }
+                      />
+                    ))}
+                  </div>
                 </Form.Group>
 
-                
+                {/* --- SECCIÓN: NÚMERO DE MESA --- */}
                 {esMesaRequerida(pedidoActual.tipo_pedido) && (
                   <Form.Group className="mb-3">
                     <Form.Label>Número de Mesa</Form.Label>
-                    <Form.Control
-                      type="number"
-                      placeholder="1 a 9"
+                    <Form.Select
                       value={pedidoActual.num_mesa}
                       onChange={(e) =>
                         setPedidoActual((prev) => ({ ...prev, num_mesa: e.target.value }))
                       }
                       disabled={!!appendContext}
-                    />
+                    >
+                      <option value="">Seleccione una mesa...</option>
+                      {/* Generamos las opciones del 1 al 9 dinámicamente */}
+                      {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
+                        <option key={n} value={n}>
+                          Mesa {n}
+                        </option>
+                      ))}
+                    </Form.Select>
+                    
                     {appendContext && (
                       <Form.Text className="text-muted">
                         Usando la mesa del pedido #{appendContext.num_pedido}.
@@ -836,38 +862,53 @@ export default function PedidosPage() {
                     )}
                   </Form.Group>
                 )}
-
+                {/* --- SECCIÓN: ESTADO DEL PAGO */}
                 {!appendContext && (
                   <>
                     <Form.Group className="mb-3">
                       <Form.Label>Estado del Pago</Form.Label>
-                      <Form.Select
-                        value={pedidoActual.estado_pago}
-                        onChange={(e) =>
-                          setPedidoActual((prev) => ({
-                            ...prev,
-                            estado_pago: e.target.value,
-                            metodo_pago: e.target.value === "PAGADO" ? "EFECTIVO" : null,
-                          }))
-                        }
-                      >
-                        <option value="SIN_PAGAR">Sin pagar</option>
-                        <option value="PAGADO">Pagado</option>
-                      </Form.Select>
+                      <div className="d-flex gap-3">
+                      {[
+                        { val: "SIN_PAGAR", label: "Sin pagar" },
+                        { val: "PAGADO", label: "Pagado" },
+                      ].map((estado) => (
+                        <Form.Check
+                          key={estado.val}
+                          type="radio"
+                          label={estado.label}
+                          name="estadoPagoGroup"
+                          id={`estado-${estado.val}`}
+                          checked={pedidoActual.estado_pago === estado.val}
+                          onChange={() =>
+                            setPedidoActual((prev) => ({
+                              ...prev,
+                              estado_pago: estado.val,
+                              metodo_pago: estado.val === "PAGADO" ? "EFECTIVO" : null,
+                            }))
+                          }
+                        />
+                      ))}
+                    </div>
                     </Form.Group>
-
+                      {/* --- SECCIÓN: MÉTODO DE PAGO (solo si está PAGADO) --- */}
                     {pedidoActual.estado_pago === "PAGADO" && (
                       <Form.Group className="mb-3">
                         <Form.Label>Método de Pago</Form.Label>
-                        <Form.Select
-                          value={pedidoActual.metodo_pago ?? ""}
-                          onChange={(e) =>
-                            setPedidoActual((prev) => ({ ...prev, metodo_pago: e.target.value }))
-                          }
-                        >
-                          <option value="EFECTIVO">Efectivo</option>
-                          <option value="QR">QR</option>
-                        </Form.Select>
+                        <div className="d-flex gap-3">
+                        {["EFECTIVO", "QR"].map((metodo) => (
+                          <Form.Check
+                            key={metodo}
+                            type="radio"
+                            label={metodo}
+                            name="metodoPagoGroup"
+                            id={`metodo-${metodo}`}
+                            checked={pedidoActual.metodo_pago === metodo}
+                            onChange={() =>
+                              setPedidoActual((prev) => ({ ...prev, metodo_pago: metodo }))
+                            }
+                          />
+                        ))}
+                      </div>
                       </Form.Group>
                     )}
                   </>
@@ -903,6 +944,26 @@ export default function PedidosPage() {
                             <div className="text-muted small">
                               {(item.precio * item.cantidad).toFixed(2)} Bs
                             </div>
+                            <div className="mt-2">
+                            <Form.Control
+                              size="sm"
+                              type="text"
+                              placeholder="Añadir nota al producto..."
+                              value={item.notas || ""}
+                              onChange={(e) =>
+                                setPedidoActual((prev) => ({
+                                  ...prev,
+                                  items: prev.items.map((i) =>
+                                    i.id_producto === item.id_producto
+                                      ? { ...i, notas: e.target.value }
+                                      : i
+                                  ),
+                                }))
+                              }
+                              className="input-notas-carrito"
+                            />
+                          </div>
+
                           </div>
                           <div className="d-flex align-items-center">
                             <Button
@@ -1032,6 +1093,78 @@ export default function PedidosPage() {
 
       {/* LISTADO */}
       {activeTab === "listado" && (
+       <div className="px-3">
+    
+    {/* --- NUEVO: PANEL DE FILTROS --- */}
+    <Card className="shadow-sm border-0 mb-3 card-filtros-pedidos">
+      <Card.Body className="py-2">
+        <Row className="align-items-end g-2">
+          <Col md={3}>
+            <Form.Group>
+              <Form.Label className="small fw-bold text-muted mb-1">Fecha Desde:</Form.Label>
+              <Form.Control 
+                type="date" 
+                size="sm"
+                value={filtros.desde} 
+                onChange={(e) => setFiltros({...filtros, desde: e.target.value})} 
+              />
+            </Form.Group>
+          </Col>
+          <Col md={3}>
+            <Form.Group>
+              <Form.Label className="small fw-bold text-muted mb-1">Fecha Hasta:</Form.Label>
+              <Form.Control 
+                type="date" 
+                size="sm"
+                value={filtros.hasta} 
+                onChange={(e) => setFiltros({...filtros, hasta: e.target.value})} 
+              />
+            </Form.Group>
+          </Col>
+          <Col md={4} className="d-flex gap-2">
+            <Button 
+              variant="primary" 
+              size="sm" 
+              className="px-3"
+              onClick={loadData}
+            >
+              <i className="bi bi-search me-1"></i> Filtrar
+            </Button>
+            <Button 
+              variant="outline-secondary" 
+              size="sm"
+              onClick={() => {
+                setFiltros({ desde: "", hasta: "" });
+                // Aquí podrías llamar a loadData() directamente si quieres limpiar al instante
+              }}
+            >
+              Limpiar
+            </Button>
+            <Button 
+              variant="outline-info" 
+              size="sm"
+              onClick={() => {
+                const hoy = hoyBolivia();
+                setFiltros({ desde: hoy, hasta: hoy });
+              }}
+            >
+              Hoy
+            </Button>
+          </Col>
+          
+          {/* Indicador visual de qué se está viendo */}
+          <Col md={2} className="text-end text-muted small pb-1">
+            {(!filtros.desde && !filtros.hasta) ? (
+              <Badge bg="info" text="dark">Viendo Caja Actual</Badge>
+            ) : (
+              <Badge bg="secondary">Viendo Histórico</Badge>
+            )}
+          </Col>
+        </Row>
+      </Card.Body>
+    </Card> 
+      
+
         <Card className="shadow-sm border-0 mx-3 card-listado-pedidos">
           <Card.Header className="bg-warning fw-bold header-listado">
             <i className="bi bi-clipboard-data me-2"></i>Listado de Pedidos
@@ -1112,6 +1245,7 @@ export default function PedidosPage() {
             )}
           </Card.Body>
         </Card>
+        </div>
       )}
 
       {/* MODAL EDITAR */}

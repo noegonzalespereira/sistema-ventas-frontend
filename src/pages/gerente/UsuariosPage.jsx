@@ -3,10 +3,8 @@ import { Container, Row, Col, Card, Table, Button, Form, InputGroup, Spinner, Mo
 import Swal from "sweetalert2";
 import { usuarioService } from "../../services/usuariosService";
 import "../../styles/UsuariosPage.css"; 
-// Íconos de Bootstrap
 import { BsCalendar, BsFunnel, BsSearch, BsPencil, BsTrash, BsPeopleFill, BsPersonPlusFill, BsPersonLinesFill, BsCheckCircle, BsXCircle, BsLock, BsListNested } from "react-icons/bs";
 
-// ... (Componente UsuarioModal se mantiene igual) ...
 
 const UsuarioModal = ({ show, handleClose, isEditing, form, setForm, handleSubmit }) => (
     <Modal show={show} onHide={handleClose} centered>
@@ -55,9 +53,7 @@ const UsuarioModal = ({ show, handleClose, isEditing, form, setForm, handleSubmi
     </Modal>
 );
 
-// ==========================================================
-// 2. COMPONENTE PRINCIPAL (LOGICA Y VISTA)
-// ==========================================================
+
 
 export default function UsuariosPage() {
     // ESTADOS

@@ -17,6 +17,8 @@
 .dashboard-page {
     background-color: var(--crema);
     min-height: 100vh;
+    display: flex;
+  flex-direction: column;
 }
 .modulo-header-dashboard {
     /* Gradiente de Rojo a Verde */

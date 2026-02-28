@@ -29,7 +29,6 @@ export const cocinaService = {
   },
   // Obtener el stock disponible de productos 
   async getStockPlatos() {
-    // Obtener la fecha de hoy en Bolivia (UTC-4)
     const hoy = new Date();
     const boliviaOffset = -4 * 60; // Bolivia está en UTC -4
     const utc = hoy.getTime() + hoy.getTimezoneOffset() * 60000;

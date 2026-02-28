@@ -1,16 +1,13 @@
-// src/services/recetaService.js (COMPLETO Y CORREGIDO)
 
 import api from "./api";
 
 export const recetaService = {
   
-  // AÑADIR ESTA FUNCIÓN:
   async listarInsumos() {
     const { data } = await api.get("/recetas/insumos");
     return data;
   },
   
-  // Crear insumo
   async crearInsumo(nombre, unidad_base) {
     const { data } = await api.post("/recetas/insumos", { nombre, unidad_base });
     return data;

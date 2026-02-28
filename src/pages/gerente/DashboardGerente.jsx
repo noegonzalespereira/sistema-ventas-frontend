@@ -1,13 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Container, Row, Col, Table, Card, Spinner, Alert, Button } from 'react-bootstrap';
+import { Container, Row, Col, Table, Card, Spinner, Button, Badge } from 'react-bootstrap';
 import Swal from 'sweetalert2';
-import { useNavigate } from "react-router-dom";
 
 import { pedidoService } from '../../services/pedidosService';
 import { cajaService } from '../../services/cajaService';
 import { stockService } from '../../services/stockService';
 import { gastoService } from '../../services/gastosService';
-import { cocinaService } from '../../services/cocinaService'; // 👈 AÑADIDO
 
 import '../../styles/DashboardPage.css';
 
@@ -15,11 +13,13 @@ import {
   BsBoxSeam,
   BsCashStack,
   BsWallet2,
-  BsClipboardCheck,
   BsCashCoin,
-  BsCalendar,
+  BsLockFill,
+  BsUnlockFill,
+  BsCalendar
 } from 'react-icons/bs';
 
+// --- Funciones de utilidad para fechas en Bolivia ---
 function ymdLaPaz(d) {
   const fmt = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/La_Paz',
@@ -29,9 +29,11 @@ function ymdLaPaz(d) {
   });
   return fmt.format(d).replace(/\//g, '-');
 }
+
 function hoyBolivia() {
   return ymdLaPaz(new Date());
 }
+
 function formatFechaVisual(ymd) {
   if (!ymd) return 'N/A';
   const [Y, M, D] = ymd.split('-');
@@ -46,155 +48,92 @@ const DashboardGerente = () => {
     cajaAbierta: null,
     cajeroActual: 'N/A',
     montoApertura: '0.00',
+    montoCierre: 'N/A',
     totalVendido: '0.00',
     totalGastos: '0.00',
-    pedidosPendientes: 0,
     stockDetalle: { platos: [], bebidas: [] },
     platosVendidos: 0,
   });
 
-
-  const obtenerFechaReferencia = async () => {
+  // 1. ESTABILIZAR FUNCIÓN DE REFERENCIA (Evita el parpadeo/bugs)
+  const obtenerFechaReferencia = useCallback(async () => {
     try {
-      // 1) Intentar caja abierta
       const caja = await cajaService.getCajaAbierta().catch(() => null);
+      
       if (caja && caja.id_caja) {
         return {
           fechaRef: hoyBolivia(),
           cajaAbierta: caja,
           cajero: caja.usuario_nombre || 'N/A',
           montoApertura: Number(caja.monto_apertura || 0).toFixed(2),
+          montoCierre: 'Operando...',
         };
       }
 
-      // 2) Si no hay caja abierta, tomamos la última caja CERRADA del historial
-      const historial = await cajaService.getHistorial({
-        cajeroId: '',
-        desde: '',
-        hasta: '',
-      }).catch(() => []);
-
+      const historial = await cajaService.getHistorial({ cajeroId: '', desde: '', hasta: '' }).catch(() => []);
       const cerradas = (historial || []).filter((h) => h.estado === 'CERRADA');
+      
       if (cerradas.length === 0) {
-        // No hay caja abierta ni cerradas -> fechaRef = hoy
-        return {
-          fechaRef: hoyBolivia(),
-          cajaAbierta: null,
-          cajero: 'N/A',
-          montoApertura: '0.00',
-        };
+        return { fechaRef: hoyBolivia(), cajaAbierta: null, cajero: 'N/A', montoApertura: '0.00', montoCierre: '0.00' };
       }
 
-      // Ordenar por fecha_cierre desc y tomar la más reciente
       cerradas.sort((a, b) => new Date(b.fecha_cierre) - new Date(a.fecha_cierre));
       const ultima = cerradas[0];
-
-      // Usamos la fecha de APERTURA de esa caja como día de operación
       const fechaRef = ymdLaPaz(new Date(ultima.fecha_apertura));
 
       return {
         fechaRef,
         cajaAbierta: null,
-        cajero: ultima.usuario_nombre || 'N/A',
+        cajero: ultima.cajero || 'N/A',
         montoApertura: Number(ultima.monto_apertura || 0).toFixed(2),
+        montoCierre: Number(ultima.monto_cierre || 0).toFixed(2),
       };
     } catch (e) {
-      console.error('Error determinando fecha de referencia:', e);
-      return {
-        fechaRef: hoyBolivia(),
-        cajaAbierta: null,
-        cajero: 'N/A',
-        montoApertura: '0.00',
-      };
+      console.error('Error en fecha referencia:', e);
+      return { fechaRef: hoyBolivia(), cajaAbierta: null, cajero: 'N/A', montoApertura: '0.00', montoCierre: '0.00' };
     }
+  }, []);
+
+  const buscarUltimoIdCajaCerrada = async () => {
+    const historial = await cajaService.getHistorial({ cajeroId: '', desde: '', hasta: '' }).catch(() => []);
+    const cerradas = historial.filter(h => h.estado === 'CERRADA');
+    if (cerradas.length > 0) {
+      cerradas.sort((a, b) => new Date(b.fecha_cierre) - new Date(a.fecha_cierre));
+      return cerradas[0].id_caja;
+    }
+    return null;
   };
 
+  // 2. CARGA DE DATOS SINCRONIZADA
   const loadDashboardData = useCallback(async () => {
     setLoading(true);
     try {
-      // A) Fecha y caja
       const cajaInfo = await obtenerFechaReferencia();
       const fechaRef = cajaInfo.fechaRef;
-      // === B) Ventas (solo pedidos PAGADOS) ===
-let totalVendido = 0;
-try {
-  if (cajaInfo.cajaAbierta && cajaInfo.cajaAbierta.id_caja) {
-    // Con caja abierta: sumar PAGADOS del día de trabajo (fechaRef).
-    // pedidoService.getAll ya devuelve array (gracias a tu getAll corregido).
-    const pedidosPagados = await pedidoService.getAll({
-      desde: fechaRef,
-      hasta: fechaRef,
-      estado_pago: 'PAGADO',
-      // NO mandes 'caja': listar() inyecta la caja abierta automáticamente.
-    });
+      
+      let totalVendido = 0;
+      let totalGastos = 0;
 
-    totalVendido = (pedidosPagados || []).reduce(
-      (sum, p) => sum + Number(p.total || 0),
-      0
-    );
-  } else {
-    // Sin caja abierta: tomar la última CAJA CERRADA
-    const historial = await cajaService.getHistorial({ cajeroId: '', desde: '', hasta: '' }).catch(() => []);
-    const cerradas = (historial || []).filter(h => h.estado === 'CERRADA');
+      // Determinamos qué caja consultar para las métricas financieras
+      const idCajaParaMetricas = cajaInfo.cajaAbierta?.id_caja || (await buscarUltimoIdCajaCerrada());
 
-    if (cerradas.length > 0) {
-      cerradas.sort((a, b) => new Date(b.fecha_cierre) - new Date(a.fecha_cierre));
-      const ultima = cerradas[0];
-
-      // 1) Si tienes /cajas/:id/resumen con 'total_vendido', úsalo
-      const resumen = await cajaService.getResumen(ultima.id_caja).catch(() => null);
-      if (resumen?.total_vendido != null) {
-        totalVendido = Number(resumen.total_vendido || 0);
-      } else {
-        // 2) Fallback robusto: pedir por CAJA (evita problemas de fechas/zona horaria)
-        const pedidosPagados = await pedidoService.getAll({
-          caja: ultima.id_caja,       // <<--- clave para una caja cerrada
-          estado_pago: 'PAGADO',
-          // Si quieres además acotar por fechas de esa caja:
-          // desde: ultima.fecha_apertura?.slice(0,10),
-          // hasta: ultima.fecha_cierre?.slice(0,10),
-        });
-
-        totalVendido = (pedidosPagados || []).reduce(
-          (sum, p) => sum + Number(p.total || 0),
-          0
-        );
-      }
-    } else {
-      totalVendido = 0; // no hay cajas cerradas aún
-    }
-  }
-} catch (err) {
-  console.error('Ventas (PAGADOS) error:', err?.response?.data || err);
-  totalVendido = 0;
-}
-
-
-      // C) Pedidos pendientes (cocina)
-      let pedidosPendientes = 0;
-      try {
-        const idCaja = cajaInfo.cajaAbierta?.id_caja ?? null;
-
-        if (idCaja) {
-          const resp = await cocinaService.getPendientes({ id_caja: idCaja });
-
-          const arr = Array.isArray(resp) ? resp : (resp?.data ?? []);
-
+      if (idCajaParaMetricas) {
+        try {
+          // LLAMADA AL RESUMEN UNIFICADO (Ventas y Gastos en un solo viaje)
+          const resumenCaja = await cajaService.getResumen(idCajaParaMetricas);
           
-          pedidosPendientes = arr.filter(p => (p.estado_pedido ?? p.estado) === 'PENDIENTE').length || arr.length;
-        } else {
-          pedidosPendientes = 0;
+          totalVendido = Number(resumenCaja?.ventas?.total_vendido || 0);
+          totalGastos = Number(resumenCaja?.gastos?.total_gastos || 0);
+        } catch (err) {
+          console.error("Error al obtener resumen oficial:", err);
         }
-      } catch (e) {
-        console.error('Cocina pendientes error:', e?.response?.data || e);
-        pedidosPendientes = 0;
+      } else {
+        // Fallback por fecha si no hay cajas registradas
+        const gastosDia = await gastoService.getResumen({ desde: fechaRef, hasta: fechaRef });
+        totalGastos = Number(gastosDia?.total_gastos || 0);
       }
 
-      // D) Gastos del mismo día de referencia
-      const gastosResp = await gastoService.getResumen({ desde: fechaRef, hasta: fechaRef });
-      const totalGastos = Number(gastosResp?.total_gastos || 0);
-
-      // E) Stock del día de referencia
+      // Carga de Stock
       const stockResp = await stockService.getDisponible(fechaRef).catch(() => ({ platos: [], bebidas: [] }));
       const platos = stockResp?.platos || [];
       const platosVendidos = platos.reduce((acc, p) => acc + Number(p.vendido || 0), 0);
@@ -204,52 +143,25 @@ try {
         cajaAbierta: cajaInfo.cajaAbierta,
         cajeroActual: cajaInfo.cajero,
         montoApertura: cajaInfo.montoApertura,
+        montoCierre: cajaInfo.montoCierre,
         totalVendido: totalVendido.toFixed(2),
         totalGastos: totalGastos.toFixed(2),
-        pedidosPendientes,
         stockDetalle: stockResp,
         platosVendidos,
       });
     } catch (error) {
-      console.error('Error al cargar dashboard:', error);
+      console.error('Error general Dashboard:', error);
       Swal.fire('Error', 'No se pudieron cargar las métricas principales.', 'error');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [obtenerFechaReferencia]);
 
   useEffect(() => {
     loadDashboardData();
   }, [loadDashboardData]);
 
-  const renderCajaStatus = () => {
-    if (stats.cajaAbierta) {
-      return (
-        <Card className="kpi-card kpi-verde-claro h-100">
-          <Card.Body>
-            <BsCashStack size={40} className="text-success" />
-            <span className="kpi-label">CAJA ACTUAL</span>
-            <div className="kpi-value kpi-value-verde">ABIERTA</div>
-            <p className="small text-muted mb-0">Cajero: {stats.cajeroActual}</p>
-            <p className="small text-muted">Apertura: Bs {stats.montoApertura}</p>
-          </Card.Body>
-        </Card>
-      );
-    }
-    return (
-      <Card className="kpi-card kpi-rojo-claro h-100">
-        <Card.Body>
-          <BsCashStack size={40} className="text-danger" />
-          <span className="kpi-label">CAJA ACTUAL</span>
-          <div className="kpi-value kpi-value-rojo">CERRADA</div>
-          <p className="small text-muted mt-2 mb-0">
-            Último día operado: {formatFechaVisual(stats.fechaRef)}
-          </p>
-        </Card.Body>
-      </Card>
-    );
-  };
-
+  // 3. RENDERIZADO DE TABLA DE STOCK
   const renderStockTable = () => {
     const platos = stats.stockDetalle?.platos || [];
     return (
@@ -257,7 +169,7 @@ try {
         <thead>
           <tr>
             <th>Plato</th>
-            <th className="text-center">Stock Día</th>
+            <th className="text-center">Stock Inicial</th>
             <th className="text-center">Vendidos</th>
             <th className="text-center">Disponible</th>
           </tr>
@@ -266,22 +178,17 @@ try {
           {platos.length > 0 ? (
             platos.map((p) => {
               const stockDia = (p.stock ?? 0) + (p.vendido ?? 0) + (p.merma ?? 0);
-              const disponible = p.stock ?? 0;
               return (
                 <tr key={p.id_producto}>
                   <td className="fw-bold">{p.nombre}</td>
                   <td className="text-center text-marron">{stockDia}</td>
                   <td className="text-center text-primary">{p.vendido ?? 0}</td>
-                  <td className="text-center fw-bold">{disponible}</td>
+                  <td className="text-center fw-bold">{p.stock ?? 0}</td>
                 </tr>
               );
             })
           ) : (
-            <tr>
-              <td colSpan="4" className="text-center text-muted">
-                No hay stock registrado para {formatFechaVisual(stats.fechaRef)}.
-              </td>
-            </tr>
+            <tr><td colSpan="4" className="text-center text-muted">Sin datos de inventario para hoy.</td></tr>
           )}
         </tbody>
       </Table>
@@ -292,79 +199,99 @@ try {
     return (
       <Container fluid className="text-center p-5">
         <Spinner animation="border" variant="primary" />
+        <p className="mt-2">Sincronizando con "El Punto Picante"...</p>
       </Container>
     );
   }
 
   return (
     <div className="dashboard-page">
-      {/* HEADER */}
+      {/* HEADER DINÁMICO CON ESTADO DE CAJA */}
       <div className="modulo-header-dashboard mb-4">
         <div className="header-content container-fluid px-3">
-          <h1 className="page-title-dashboard">Dashboard Gerencial</h1>
-          <p className="page-subtitle-dashboard">
-            Métricas del día de trabajo ({formatFechaVisual(stats.fechaRef)})
-          </p>
+          <div className="d-flex justify-content-between align-items-center flex-wrap">
+            <div>
+              <h1 className="page-title-dashboard">Dashboard Gerencial</h1>
+              <p className="page-subtitle-dashboard text-white-50">
+                Métricas de Operación: {formatFechaVisual(stats.fechaRef)}
+              </p>
+            </div>
+            <div className="text-end">
+              <Badge bg={stats.cajaAbierta ? "success" : "danger"} className="fs-6 p-2 mb-1 shadow-sm">
+                {stats.cajaAbierta ? <><BsUnlockFill className="me-1"/> ABIERTA</> : <><BsLockFill className="me-1"/> CERRADA</>}
+              </Badge>
+              <div className="text-white small">Cajero: <strong>{stats.cajeroActual}</strong></div>
+            </div>
+          </div>
         </div>
       </div>
 
       <Container fluid className="px-3">
         <Row className="g-4 mb-5">
+          {/* TARJETA 1: VENTAS */}
           <Col lg={3} md={6}>
-            <Card className="kpi-card kpi-amarillo h-100">
+            <Card className="kpi-card kpi-amarillo h-100 border-0 shadow-sm">
               <Card.Body>
-                <BsWallet2 size={40} className="text-warning" />
-                <span className="kpi-label">VENTA TOTAL (PAGADOS)</span>
-                <div className="kpi-value kpi-value-marron">Bs {stats.totalVendido}</div>
+                <BsWallet2 size={35} className="text-warning mb-2" />
+                <span className="kpi-label d-block text-muted small fw-bold">TOTAL VENTAS (PAGADOS)</span>
+                <div className="kpi-value text-dark fw-bold h3">Bs {stats.totalVendido}</div>
               </Card.Body>
             </Card>
           </Col>
 
-          {/* Estado de caja */}
-          <Col lg={3} md={6}>{renderCajaStatus()}</Col>
-
-          {/* Pedidos pendientes */}
+          {/* TARJETA 2: MONTO APERTURA */}
           <Col lg={3} md={6}>
-            <Card className="kpi-card kpi-marron h-100">
+            <Card className="kpi-card kpi-verde-claro h-100 border-0 shadow-sm">
               <Card.Body>
-                <BsClipboardCheck size={40} className="text-marron" />
-                <span className="kpi-label">PEDIDOS PENDIENTES</span>
-                <div className="kpi-value kpi-value-marron">{stats.pedidosPendientes}</div>
-                <p className="small text-muted mb-0">En preparación</p>
+                <BsCashStack size={35} className="text-success mb-2" />
+                <span className="kpi-label d-block text-muted small fw-bold">EFECTIVO APERTURA</span>
+                <div className="kpi-value text-success fw-bold h3">Bs {stats.montoApertura}</div>
               </Card.Body>
             </Card>
           </Col>
 
-          {/* Gastos del día */}
+          {/* TARJETA 3: MONTO CIERRE */}
           <Col lg={3} md={6}>
-            <Card className="kpi-card kpi-rojo-claro h-100">
+            <Card className="kpi-card kpi-marron h-100 border-0 shadow-sm">
               <Card.Body>
-                <BsCashCoin size={40} className="text-danger" />
-                <span className="kpi-label">GASTOS DEL DÍA</span>
-                <div className="kpi-value kpi-value-rojo">Bs {stats.totalGastos}</div>
+                <BsLockFill size={35} className="text-secondary mb-2" />
+                <span className="kpi-label d-block text-muted small fw-bold">CONTEO CIERRE (FÍSICO)</span>
+                <div className="kpi-value text-secondary fw-bold h3">
+                    {stats.montoCierre === 'Operando...' ? 
+                        <span className="fs-6 italic text-muted">En proceso...</span> : 
+                        `Bs ${stats.montoCierre}`
+                    }
+                </div>
+              </Card.Body>
+            </Card>
+          </Col>
+
+          {/* TARJETA 4: GASTOS */}
+          <Col lg={3} md={6}>
+            <Card className="kpi-card kpi-rojo-claro h-100 border-0 shadow-sm">
+              <Card.Body>
+                <BsCashCoin size={35} className="text-danger mb-2" />
+                <span className="kpi-label d-block text-muted small fw-bold">GASTOS DEL TURNO</span>
+                <div className="kpi-value text-danger fw-bold h3">Bs {stats.totalGastos}</div>
               </Card.Body>
             </Card>
           </Col>
         </Row>
 
-        {/* FILA 2: STOCK (sin alertas ni “contexto de costos”) */}
+        {/* SECCIÓN DE INVENTARIO */}
         <Row className="g-4">
           <Col lg={12}>
-            <Card className="card-informe-resumen p-4 h-100">
-              <h5 className="text-marron fw-bold mb-3">
-                <BsBoxSeam className="me-2" /> Disponibilidad y Rendimiento de Stock (Platos) — {formatFechaVisual(stats.fechaRef)}
-              </h5>
-              <div className="mb-2">
-                <p className="text-muted mb-1 fw-bold">
-                  Total platos vendidos: <span className="text-marron">{stats.platosVendidos} uds.</span>
-                </p>
+            <Card className="card-informe-resumen p-4 h-100 border-0 shadow-sm">
+              <div className="d-flex justify-content-between align-items-center mb-3">
+                <h5 className="text-marron fw-bold mb-0">
+                  <BsBoxSeam className="me-2" /> 
+                  Rendimiento de Inventario — {formatFechaVisual(stats.fechaRef)}
+                </h5>
+                <Badge bg="info" className="p-2">
+                  Total Platos: {stats.platosVendidos} uds.
+                </Badge>
               </div>
               {renderStockTable()}
-              <div className="text-end mt-3">
-                <Button variant="outline-primary"  >
-                  <BsCalendar className="me-2" /> Ver Reportes
-                </Button>
-              </div>
             </Card>
           </Col>
         </Row>

@@ -220,11 +220,8 @@ const rango = useMemo(() => {
           }
         });
       } catch {
-        // silencioso
       }
 
-      /* ===== Agregaciones ===== */
-      // Ventas y métodos de pago a partir de pedidos PAGADOS
       let ventaTotal = 0,
         efectivo = 0,
         qr = 0;

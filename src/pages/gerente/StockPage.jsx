@@ -3,14 +3,11 @@ import { Container, Row, Col, Card, Button, InputGroup, FormControl, Table, Form
 import Tab from 'react-bootstrap/Tab';
 import Tabs from 'react-bootstrap/Tabs';
 import Swal from "sweetalert2";
-// Importaciones de servicios
 import { stockService } from "../../services/stockService";
 import { productoService } from "../../services/productoService";
 import "../../styles/StockPage.css";
-// Íconos de Bootstrap
 import { BsCalendar, BsFunnel, BsSearch, BsXCircle, BsPlusLg, BsCashCoin, BsClipboardData, BsReceipt, BsListNested, BsBagPlus, BsBoxSeam, BsEye, BsTable, BsCalendar3, BsFillTrashFill, BsPencilSquare, BsCashStack, BsCupStraw, BsEggFried } from "react-icons/bs";
 
-// Helper para obtener fecha local (YYYY-MM-DD)
 function hoyLocal() {
     const now = new Date();
     const year = now.getFullYear();
@@ -19,7 +16,6 @@ function hoyLocal() {
     return `${year}-${month}-${day}`;
 }
 
-// <<-- CORRECCIÓN: Implementación de parseFechaLocal
 function parseFechaLocal(fechaStr) {
     if (!fechaStr || typeof fechaStr !== 'string') return undefined;
     const parts = fechaStr.split('-');
@@ -29,9 +25,7 @@ function parseFechaLocal(fechaStr) {
     return undefined;
 }
 
-// ==========================================================
-// 2. MODALES (Se mantienen igual)
-// ==========================================================
+
 const BebidaModal = ({ show, handleClose, bebidasBase, cantidad, setCantidad, bebida, setBebida, onSave }) => (
     <Modal show={show} onHide={handleClose} centered>
         <Modal.Header closeButton className="modal-header-custom">
@@ -95,9 +89,7 @@ const MermaModal = ({ show, handleClose, data, mermaState, setMermaState, onSave
     );
 };
 
-// ==========================================================
-// 3. COMPONENTE PRINCIPAL (LOGICA Y ESTRUCTURA)
-// ==========================================================
+
 
 export default function StockPage() {
     const [activeTab, setActiveTab] = useState("disponibilidad");
@@ -126,7 +118,6 @@ export default function StockPage() {
         motivoMerma: "",
     });
 
-    // === UTILIDADES Y HANDLERS ===
     const esFechaPasadaHandler = (fecha) => {
         const hoy = new Date();
         const seleccionada = parseFechaLocal(fecha);
@@ -138,19 +129,16 @@ export default function StockPage() {
         return seleccionada.getTime() < hoy.getTime();
     };
 
-    // === FUNCIONES PRINCIPALES DE FETCHING ===
     const cargarMermas = async () => { 
         try {
-            const data = await stockService.getMermas(); // Asumo que se llama listarMermas
+            const data = await stockService.getMermas(); 
             setMermas(data);
         } catch (error) { console.error("Error al cargar mermas:", error); }
     };
     
-    // CORRECCIÓN LÓGICA DE STOCK INICIAL/VENDIDO/DISPONIBLE
     const cargarDisponibilidad = useCallback(async () => { 
         setLoadingGeneral(true);
         try {
-            // El backend devuelve: { platos: [{ id, nombre, stock, vendido, stock_merma }], ...}
             const info = await stockService.getDisponible(fecha_disponibilidad);
             
             const totalPlatos = info.platos.reduce((acc, p) => acc + (p.stock ?? 0), 0);
@@ -179,14 +167,10 @@ export default function StockPage() {
 
     const cargarAperturaExistente = async () => { 
         try {
-            // Este endpoint trae el stock final (lo que queda)
             const info = await stockService.getDisponible(fecha_apertura); 
-            
-            // Para mostrar el stock que se APERTURÓ, necesitamos el stock final + lo que se vendió.
-            // Asumimos que info.platos tiene 'stock' (disponible), 'vendido', y 'merma'
+        
             const mapCant = {};
             info.platos.forEach((p) => {
-                // Stock Aperturado = Stock Disponible + Vendido + Merma (Cálculo inverso)
                 const stockApertura = (p.stock ?? 0) + (p.vendido ?? 0) + (p.merma ?? 0);
                 mapCant[p.id_producto] = stockApertura;
             });
@@ -194,7 +178,6 @@ export default function StockPage() {
             const { data: base } = await productoService.getAll({ tipo: "PLATO", activo: 1 });
             const platosCompletos = base.map((plato) => ({
                 ...plato,
-                // Si ya fue aperturado, usamos el valor calculado, si no, es 0
                 stock: mapCant[plato.id_producto] ?? 0, 
             }));
 
@@ -271,16 +254,13 @@ export default function StockPage() {
         }
     };
 
-    // === EFECTOS DE CONTROL DE PESTAÑAS ===
     useEffect(() => { cargarDisponibilidad(); }, [fecha_disponibilidad, activeTab, cargarDisponibilidad]); 
     useEffect(() => { if (activeTab === "apertura") { cargarPlatosBase(); cargarAperturaExistente(); } }, [activeTab, fecha_apertura]);
     useEffect(() => { if (activeTab === "bebidas") { cargarBebidasBase(); } }, [activeTab]);
     useEffect(() => { if (activeTab === "mermas") { cargarMermas(); } }, [activeTab]);
 
 
-    // ==========================================================
-    // 4. RENDERIZACIÓN DE TABS (JSX)
-    // ==========================================================
+
 
     const TabDisponibilidad = () => (
         <Card className="stock-card-content">

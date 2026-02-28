@@ -1,8 +1,5 @@
 import api from "./api";
 
-/**
- * Servicio para gestionar usuarios (solo Gerente)
- */
 export const usuarioService = {
   async getAll() {
     const { data } = await api.get("/users");

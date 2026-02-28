@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback } from "react";
 import { Container, Row, Col, Card, Button, InputGroup, Table, Form, Modal, Spinner, Badge } from "react-bootstrap";
 import Swal from "sweetalert2";
 import { productoService } from "../../services/productoService";
-import { stockService } from "../../services/stockService"; // Necesario para obtener el stock disponible en la venta
+
 import "../../styles/ProductosPage.css";
 import { BsPlusLg,BsFunnel, BsSearch, BsBoxSeam, BsCheckCircle, BsDashCircle, BsPencilSquare, BsTrash, BsGraphUp, BsWallet, BsImage, BsPeopleFill } from "react-icons/bs";
 
@@ -14,7 +14,6 @@ const ProductoModal = ({ show, handleClose, isEditing, form, setForm, file, setF
     const modalTitle = isEditing ? `Editar Producto: ${productToEdit.nombre}` : "Registrar Nuevo Producto";
     const submitButtonText = isEditing ? "Guardar Cambios" : "Crear Producto";
 
-    // Usamos el handleSubmit proporcionado por el componente principal
     const onSubmit = (e) => {
         e.preventDefault();
         handleSubmit();
@@ -60,12 +59,15 @@ const ProductoModal = ({ show, handleClose, isEditing, form, setForm, file, setF
                         {/* IMAGEN */}
                         <Col xs={12}><Form.Group>
                             <Form.Label>{isEditing ? "Nueva imagen (opcional)" : "Imagen del producto *"}</Form.Label>
-                            <Form.Control type="file" accept="image/*" onChange={handleFileChange} required={!isEditing && !productToEdit?.img_url} />
+                            <Form.Control type="file" accept="image/*" onChange={handleFileChange} required={!isEditing && !productToEdit?.img_url && !file} />
                         </Form.Group>
                         {(isEditing && productToEdit?.img_url && !file) && (
                             <div className="image-preview mt-2">
-                                <img src={productToEdit.img_url} alt={productToEdit.nombre} style={{ width: '80px', height: '80px', objectFit: 'cover', borderRadius: '5px' }} />
+                                <img src={productToEdit.img_url || 'https://res.cloudinary.com/dbur21xsb/image/upload/v1763073517/productos/dwfxgdkzxbjmcjxzrzsq.png'} 
+                                    alt={productToEdit.nombre} 
+                                    style={{ width: '80px', height: '80px', objectFit: 'cover', borderRadius: '5px' }} />
                                 <small className="text-muted ms-2">Imagen actual</small>
+
                             </div>
                         )}
                         </Col>
@@ -97,12 +99,8 @@ const ProductoModal = ({ show, handleClose, isEditing, form, setForm, file, setF
 };
 
 
-// ==========================================================
-// 2. COMPONENTE PRINCIPAL (LOGICA Y VISTA)
-// ==========================================================
 
 export default function ProductosPage() {
-    // 1. ESTADOS
     const [productos, setProductos] = useState([]);
     const [loading, setLoading] = useState(true);
     const [stats, setStats] = useState({ total: 0, activos: 0, inactivos: 0 });
@@ -112,19 +110,17 @@ export default function ProductosPage() {
     const [form, setForm] = useState({ nombre: "", tipo: "PLATO", precio: "", activo: 1 });
     const [file, setFile] = useState(null);
 
-    // 2. LÓGICA DE CARGA Y FETCHING
     const loadProductos = useCallback(async () => {
         try {
             setLoading(true);
             
-            // Construimos los filtros para el backend
             const apiFilters = {};
             if (filters.search) apiFilters.search = filters.search;
             if (filters.tipo) apiFilters.tipo = filters.tipo;
             if (filters.activo) apiFilters.activo = filters.activo;
             
             const resp = await productoService.getAll(apiFilters);
-            const data = resp.data || resp.data?.data || []; // Asume que la API devuelve el array directamente o envuelto en 'data'
+            const data = resp.data || resp.data?.data || []; 
 
             const activos = data.filter((p) => p.activo === 1).length;
             const inactivos = data.filter((p) => p.activo === 0).length;
@@ -144,7 +140,6 @@ export default function ProductosPage() {
     }, [loadProductos]);
 
 
-    // 3. HANDLERS CRUD
 
     const handleOpenModal = (p = null) => {
         setEditando(p);
@@ -165,7 +160,7 @@ export default function ProductosPage() {
     };
 
     const handleGuardarProducto = async () => {
-        if (!form.nombre || !form.precio || (!editando && !file)) {
+        if (!form.nombre || !form.precio ) {
             Swal.fire("Advertencia", "Complete todos los campos e suba una imagen para crear un producto", "warning");
             return;
         }
@@ -173,16 +168,20 @@ export default function ProductosPage() {
             Swal.fire("Error", "El precio debe ser mayor a 0", "error");
             return;
         }
+        if (!file && !editando) {
+                form.img_url = 'https://res.cloudinary.com/dbur21xsb/image/upload/v1763073517/productos/dwfxgdkzxbjmcjxzrzsq.png';
+            }
+            
 
         try {
+            
             if (editando) {
-                // Actualizar
                 await productoService.update(editando.id_producto, form, file);
-                Swal.fire("✅ Actualizado", "Producto actualizado correctamente", "success");
+                Swal.fire(" Actualizado", "Producto actualizado correctamente", "success");
             } else {
                 // Crear
                 await productoService.create(form, file);
-                Swal.fire("✅ Producto creado", "Se registró correctamente", "success");
+                Swal.fire(" Producto creado", "Se registró correctamente", "success");
             }
             handleCloseModal();
             await loadProductos();
@@ -216,7 +215,6 @@ export default function ProductosPage() {
     };
 
 
-    // 4. RENDERIZACIÓN PRINCIPAL (JSX)
 
     if (loading) {
         return (
@@ -229,7 +227,6 @@ export default function ProductosPage() {
     return (
         <div className="productos-page">
             
-            {/* HEADER CON GRADIENTE */}
             <div className="modulo-header-productos mb-4">
                 <div className="header-content container-fluid px-3">
                     <h1 className="page-title-productos">Gestión de Productos</h1>
@@ -237,7 +234,6 @@ export default function ProductosPage() {
                 </div>
             </div>
 
-            {/* CONTENEDOR FLUID PARA EL CUERPO */}
             <Container fluid className="px-3">
                 
                 {/* ESTADÍSTICAS */}

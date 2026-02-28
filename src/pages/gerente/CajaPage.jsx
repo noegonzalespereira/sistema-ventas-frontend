@@ -15,7 +15,6 @@ export default function CajaPage() {
   const [loading, setLoading] = useState(true);
   const [loadingHistorial, setLoadingHistorial] = useState(false);
 
-
   const loadHistorial = useCallback(async () => {
     setLoadingHistorial(true);
     try {
@@ -116,7 +115,6 @@ export default function CajaPage() {
 
   return (
     <Container fluid className="caja-container-fluid pt-0">
-      {/* HEADER DE LA PÁGINA */}
       <div className="caja-page-header mb-4">
         <div className="header-content">
           <h1 className="page-title-caja">Gestión de Caja</h1>
@@ -124,16 +122,12 @@ export default function CajaPage() {
         </div>
       </div>
 
-      {/* FILA 1: ESTADO ACTUAL (Caja Abierta/Cerrada) y CAJAS ACTIVAS */}
-      <Row className="g-4 px-3 mb-4"> 
-        
-        {/* CARD PRINCIPAL: ESTADO ACTUAL */}
+      <Row className="g-4 px-3 mb-4">
         <Col lg={caja ? 6 : 12} md={12}>
           <Card className={`caja-status-card ${caja ? 'caja-open' : 'caja-closed'}`}>
             <Card.Body>
               {!caja ? (
                 <>
-                  {/* Contenido Caja Cerrada */}
                   <div className="status-box-closed">
                       <div className="status-info-left">
                           <BsFillLockFill size={24} className="status-icon-sm me-2" />
@@ -144,7 +138,6 @@ export default function CajaPage() {
                       </div>
                       <Badge bg="danger" className="badge-cerrada">CERRADA</Badge>
                   </div>
-                  
                   <Form.Group className="mt-4">
                       <Form.Label className="input-label">Monto de Apertura</Form.Label>
                       <InputGroup>
@@ -195,7 +188,6 @@ export default function CajaPage() {
           </Card>
         </Col>
 
-        {/* CARD SECUNDARIA: CAJAS ACTIVAS (Solo si la caja principal está abierta) */}
         {caja && (
           <Col lg={6} md={12}>
             <Card className="caja-historico-card h-100">
@@ -208,7 +200,7 @@ export default function CajaPage() {
                     cajasActivas.map((c) => (
                       <div key={c.id_caja} className="caja-activa-item">
                         <div className="cajero-avatar me-2">
-                          
+                           {/* Avatar del cajero */}
                         </div>
                         <div className="cajero-info">
                           <p className="monto-label mb-0 fw-bold">{c.usuario_nombre || c.cajero || 'N/A'}</p>
@@ -232,7 +224,6 @@ export default function CajaPage() {
         )}
       </Row>
 
-      {/* FILA 2: FILTROS DE HISTORIAL (Ocupa el 100% del ancho) */}
       <Row className="g-4 px-3 mb-4">
         <Col xs={12}>
           <Card className="caja-historico-card">
@@ -281,7 +272,6 @@ export default function CajaPage() {
         </Col>
       </Row>
 
-      {/* FILA 3: TABLA DE HISTORIAL (Ocupa el 100% del ancho) */}
       <Row className="mt-4 px-3">
         <Col xs={12}>
           <Card className="caja-historico-card p-3">

@@ -29,7 +29,6 @@ export default function Sidebar({ isOpen, onClose }) {
     { label: "Productos", path: "/gerente/productos", icon: <BsBasket /> },
     { label: "Reportes", path: "/gerente/reportes", icon: <BsBarChart /> },
     { label: "Gastos", path: "/gerente/gastos", icon: <BsCashCoin /> },
-    // { label: "Recetas", path: "/gerente/receta", icon: <BsJournalText /> },
     { label: "Usuarios", path: "/gerente/usuarios", icon: <BsPeople /> },
   ];
 
@@ -52,7 +51,7 @@ export default function Sidebar({ isOpen, onClose }) {
         style={{
           position: "fixed",
           top: 0,
-          left: isOpen ? 0 : -260,
+          left: isOpen ? 0 : -250,
           width: 250,
           height: "100vh",
           transition: "left .25s ease",

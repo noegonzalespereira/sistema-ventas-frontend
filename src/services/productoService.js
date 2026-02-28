@@ -1,14 +1,8 @@
 import api from "./api";
 
-/**
- * Servicio para gestión de productos (GERENTE / CAJERO / COCINA)
- * Usa axios instance `api` con header Authorization y baseURL desde VITE_API_URL.
- */
+
 export const productoService = {
-  /**
-   * Obtener lista de productos con filtros opcionales
-   * @param {Object} filters { search, tipo, activo }
-   */
+  
   async getAll(filters = {}) {
     const params = new URLSearchParams();
     
@@ -22,27 +16,23 @@ export const productoService = {
     return  data ;
   },
 
-  /**
-   * Obtener un producto por ID
-   * @param {number} id
-   */
+  
   async getById(id) {
     const { data } = await api.get(`/productos/${id}`);
     return data;
   },
 
-  /**
-   * Crear un nuevo producto con imagen
-   * Usa multipart/form-data
-   * @param {Object} formData
-   * @param {File} file
-   */
+
   async create(formData, file) {
     const form = new FormData();
     form.append("nombre", formData.nombre);
     form.append("tipo", formData.tipo);
     form.append("precio", formData.precio);
-    form.append("file", file); // archivo que se sube a cloudinary
+  if (file) {
+    form.append("file", file); 
+  } else {
+    form.append("img_url", 'https://res.cloudinary.com/dbur21xsb/image/upload/v1763073517/productos/dwfxgdkzxbjmcjxzrzsq.png'); // URL por defecto
+  }
 
     form.append("activo", String(Number(formData.activo)));
 
@@ -53,11 +43,7 @@ export const productoService = {
     
   },
 
-  /**
-   * Actualizar un producto existente 
-   * @param {number} id
-   * @param {Object} formData
-   */
+
   async update(id, formData, file) {
   const form = new FormData();
   form.append("nombre", formData.nombre);
@@ -65,7 +51,8 @@ export const productoService = {
   form.append("precio", formData.precio);
   form.append("activo", String(Number(formData.activo)));
 
-  if (file) form.append("file", file); // imagen opcional
+  if (file) form.append("file", file); 
+  else if (!file) form.append("img_url", 'https://res.cloudinary.com/dbur21xsb/image/upload/v1763073517/productos/dwfxgdkzxbjmcjxzrzsq.png');
 
   const { data } = await api.patch(`/productos/${id}`, form, {
     headers: { "Content-Type": "multipart/form-data" },
@@ -73,25 +60,17 @@ export const productoService = {
   return data;
 },
 
-  /**
-   * Desactivar (eliminar lógicamente) un producto
-   * @param {number} id
-   */
+ 
   async delete(id) {
     const { data } = await api.delete(`/productos/${id}`);
     return data;
   },
 
-  /**
-   * Activar nuevamente un producto
-   * @param {number} id
-   */
   async activar(id) {
     const { data } = await api.patch(`/productos/${id}/activar`);
     return data;
   },
   async listarPorTipo(tipo) {
-        // Llama al nuevo endpoint /productos/tipo/:tipo
         const { data } = await api.get(`/productos/tipo/${tipo}`);
         return data;
     },

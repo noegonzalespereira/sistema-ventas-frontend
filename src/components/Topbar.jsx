@@ -82,7 +82,9 @@ export default function Topbar({ onMenuClick }) {
           {user?.nombre ? user.nombre.charAt(0).toUpperCase() : "G"}
         </span>
         <div style={{ textAlign: "left" }}>
-          <div style={{ fontWeight: 600,color: "#080808ff" }}>{user?.nombre || "Gerente"}</div>
+          <div style={{ fontWeight: 600, color: "#080808ff" }}>
+            {user?.nombre || "Gerente"}
+          </div>
           <div style={{ fontSize: 12, color: "#272727ff" }}>{user?.rol}</div>
         </div>
       </div>

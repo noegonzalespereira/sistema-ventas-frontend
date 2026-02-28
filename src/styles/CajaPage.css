@@ -18,8 +18,10 @@ body {
 /* ---------------------------------- */
 .caja-container-fluid {
   background-color: var(--crema);
-  min-height: 100vh;
+  min-height: 100vh;  /* Asegura que ocupe toda la pantalla */
   padding-bottom: 30px;
+  display: flex;
+  flex-direction: column;
 }
 
 /* Nuevo Header con Gradiente - SEGÚN IMAGEN 1 */
@@ -48,13 +50,28 @@ body {
 /* ---------------------------------- */
 /* 1. CARDS DE ESTADO Y CONTROL */
 /* ---------------------------------- */
-.caja-status-card {
-  border-radius: 12px;
+/* CajaPage.css */
+
+/* Establecer un contenedor que ocupe el 100% de la altura */
+.caja-container-fluid {
+  background-color: var(--crema);
+  min-height: 100vh;  /* Asegura que ocupe toda la pantalla */
+  padding-bottom: 30px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Asegurarse de que las tarjetas se ajusten correctamente */
+.caja-status-card,
+.caja-historico-card {
+  border-radius: 15px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   border: none;
-  height: 100%;
-  background-color: white; /* Siempre blanco por defecto */
+  margin-bottom: 15px; /* Evitar que se amontonen */
+  background-color: white;
+  height: auto;
 }
+
 .caja-status-card .status-title-red {
     color: var(--rojo);
     font-weight: 700;

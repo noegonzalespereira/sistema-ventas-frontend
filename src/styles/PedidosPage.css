@@ -113,9 +113,7 @@
     font-style: italic;
 }
 
-/* ---------------------------------- */
-/* MODAL */
-/* ---------------------------------- */
+
 .modal-header-custom {
     background-color: var(--cafe-claro);
 }
